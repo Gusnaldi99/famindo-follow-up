@@ -35,27 +35,87 @@ const statAbsent = document.getElementById("stat-absent");
 const progressBar = document.getElementById("progress-sent");
 const progressText = document.getElementById("progress-text");
 
+// Auth DOM Elements
+const loginContainer = document.getElementById("login-container");
+const mainApp = document.getElementById("main-app");
+const formLogin = document.getElementById("form-login");
+const inputEmail = document.getElementById("input-email");
+const inputPassword = document.getElementById("input-password");
+const loginError = document.getElementById("login-error");
+const btnLogout = document.getElementById("btn-logout");
+
+let unsubscribeSnapshot = null;
+
 // === Initialization ===
 function init() {
     setupTabs();
     setupTemplate();
     
-    // Listen to Firebase if initialized
-    if (colRef) {
-        colRef.onSnapshot((snapshot) => {
-            contactsData = [];
-            snapshot.docs.forEach(doc => {
-                contactsData.push({ id: doc.id, ...doc.data() });
-            });
-            renderTable();
-            updateStats();
-        }, (error) => {
-            console.error("Error fetching data:", error);
-            if(error.code === 'permission-denied') {
-                alert("Akses ke database ditolak. Pastikan Firestore rules Anda sudah dalam mode 'test mode'.");
+    // Auth Listener
+    firebase.auth().onAuthStateChanged((user) => {
+        if (user) {
+            // User is signed in
+            loginContainer.classList.add("hidden");
+            mainApp.classList.remove("hidden");
+            
+            // Listen to Firebase if initialized
+            if (colRef && !unsubscribeSnapshot) {
+                unsubscribeSnapshot = colRef.onSnapshot((snapshot) => {
+                    contactsData = [];
+                    snapshot.docs.forEach(doc => {
+                        contactsData.push({ id: doc.id, ...doc.data() });
+                    });
+                    renderTable();
+                    updateStats();
+                }, (error) => {
+                    console.error("Error fetching data:", error);
+                    if(error.code === 'permission-denied') {
+                        alert("Akses ke database ditolak. Pastikan Firestore rules Anda mengizinkan read/write untuk authenticated user.");
+                    }
+                });
             }
-        });
-    }
+        } else {
+            // No user is signed in
+            loginContainer.classList.remove("hidden");
+            mainApp.classList.add("hidden");
+            
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+            }
+        }
+    });
+
+    // Login Event
+    formLogin.addEventListener("submit", (e) => {
+        e.preventDefault();
+        loginError.classList.add("hidden");
+        const email = inputEmail.value.trim();
+        const password = inputPassword.value.trim();
+        
+        const btnLogin = document.getElementById("btn-login");
+        btnLogin.textContent = "Loading...";
+        btnLogin.disabled = true;
+
+        firebase.auth().signInWithEmailAndPassword(email, password)
+            .then(() => {
+                formLogin.reset();
+                btnLogin.textContent = "Login";
+                btnLogin.disabled = false;
+            })
+            .catch((error) => {
+                console.error("Login Error:", error);
+                loginError.textContent = "Email atau password salah.";
+                loginError.classList.remove("hidden");
+                btnLogin.textContent = "Login";
+                btnLogin.disabled = false;
+            });
+    });
+
+    // Logout Event
+    btnLogout.addEventListener("click", () => {
+        firebase.auth().signOut();
+    });
     
     // Event Listeners
     formSingle.addEventListener("submit", handleAddSingle);
