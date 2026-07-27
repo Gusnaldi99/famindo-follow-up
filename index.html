@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Follow Up Kehadiran WA</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header & Stats -->
+        <header class="glass-panel">
+            <div class="header-content">
+                <h1>Follow Up Kehadiran</h1>
+                <p class="subtitle">Kelola konfirmasi peserta via WhatsApp</p>
+            </div>
+            <div class="stats-container">
+                <div class="stat-box">
+                    <span class="stat-label">Total</span>
+                    <span class="stat-value" id="stat-total">0</span>
+                </div>
+                <div class="stat-box primary">
+                    <span class="stat-label">Sudah Dikirim</span>
+                    <span class="stat-value" id="stat-sent">0</span>
+                </div>
+                <div class="stat-box success">
+                    <span class="stat-label">Hadir</span>
+                    <span class="stat-value" id="stat-attend">0</span>
+                </div>
+                <div class="stat-box danger">
+                    <span class="stat-label">Tidak Hadir</span>
+                    <span class="stat-value" id="stat-absent">0</span>
+                </div>
+            </div>
+            <div class="progress-wrapper">
+                <div class="progress-bar" id="progress-sent" style="width: 0%"></div>
+            </div>
+            <div class="progress-text" id="progress-text">0% terkirim</div>
+        </header>
+
+        <div class="main-grid">
+            <!-- Left Column: Inputs & Template -->
+            <div class="left-column">
+
+                <!-- Template Pesan -->
+                <section class="glass-panel section-panel">
+                    <h2>Template Pesan</h2>
+                    <p class="hint">Gunakan <code>{nama}</code> untuk menyisipkan nama kontak otomatis.</p>
+                    <div class="form-group">
+                        <textarea id="msg-template" rows="4"
+                            placeholder="Halo {nama}, apakah bisa hadir di acara esok hari?"></textarea>
+                    </div>
+                    <div class="preview-box">
+                        <strong>Preview:</strong>
+                        <p id="msg-preview">Halo Budi, apakah bisa hadir di acara esok hari?</p>
+                    </div>
+                </section>
+
+                <!-- Input Kontak -->
+                <section class="glass-panel section-panel">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-target="form-satuan">Satuan</button>
+                        <button class="tab-btn" data-target="form-bulk">Bulk Import</button>
+                    </div>
+
+                    <!-- Form Satuan -->
+                    <div id="form-satuan" class="tab-content active">
+                        <form id="form-add-single">
+                            <div class="form-group">
+                                <label for="input-nama">Nama</label>
+                                <input type="text" id="input-nama" required placeholder="Contoh: Budi Santoso">
+                            </div>
+                            <div class="form-group">
+                                <label for="input-nohp">No. HP (WhatsApp)</label>
+                                <input type="text" id="input-nohp" required placeholder="Contoh: 08123456789">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Tambah Kontak</button>
+                        </form>
+                    </div>
+
+                    <!-- Form Bulk -->
+                    <div id="form-bulk" class="tab-content">
+                        <form id="form-add-bulk">
+                            <div class="form-group">
+                                <label for="input-bulk">Paste Data (Nama & No. HP)</label>
+                                <p class="hint">Pisahkan dengan tab (langsung paste dari Excel/Sheets) atau koma. Tiap
+                                    baris 1 kontak.</p>
+                                <textarea id="input-bulk" rows="5" required
+                                    placeholder="Budi Santoso&#9;08123456789&#10;Siti Aminah&#9;08987654321"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Import Kontak</button>
+                        </form>
+                        <div id="bulk-result" class="bulk-result hidden"></div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Right Column: Data Table -->
+            <div class="right-column">
+                <section class="glass-panel section-panel h-100">
+                    <div class="table-header">
+                        <h2>Daftar Kontak</h2>
+                        <div class="table-actions">
+                            <input type="text" id="search-input" placeholder="Cari nama / no. HP..."
+                                class="search-input">
+                            <select id="filter-status" class="filter-select">
+                                <option value="semua">Semua Status WA</option>
+                                <option value="belum">Belum Dikirim</option>
+                                <option value="sudah">Sudah Dikirim</option>
+                            </select>
+                            <button id="btn-export" class="btn btn-outline">Export CSV</button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table id="contacts-table">
+                            <thead>
+                                <tr>
+                                    <th>Nama</th>
+                                    <th>No. HP</th>
+                                    <th>Status WA</th>
+                                    <th>Kehadiran</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body">
+                                <!-- Data rows will be injected here via JS -->
+                            </tbody>
+                        </table>
+                        <div id="empty-state" class="empty-state hidden">
+                            <p>Belum ada data kontak atau tidak ada yang cocok dengan pencarian.</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Compat -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Firebase Config -->
+    <script src="config.js"></script>
+    <!-- Main Application Logic -->
+    <script src="app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,349 @@
+// === Firebase Init (Compat Version) ===
+let db;
+try {
+    firebase.initializeApp(window.firebaseConfig);
+    db = firebase.firestore();
+} catch (error) {
+    console.error("Firebase config error:", error);
+    alert("Konfigurasi Firebase belum diatur dengan benar. Silakan periksa file config.js.");
+}
+
+// === State & DOM Elements ===
+let contactsData = [];
+const colRef = db ? db.collection("contacts") : null;
+
+// DOM Elements
+const msgTemplate = document.getElementById("msg-template");
+const msgPreview = document.getElementById("msg-preview");
+const formSingle = document.getElementById("form-add-single");
+const formBulk = document.getElementById("form-add-bulk");
+const inputNama = document.getElementById("input-nama");
+const inputNoHp = document.getElementById("input-nohp");
+const inputBulk = document.getElementById("input-bulk");
+const bulkResult = document.getElementById("bulk-result");
+const tableBody = document.getElementById("table-body");
+const emptyState = document.getElementById("empty-state");
+const searchInput = document.getElementById("search-input");
+const filterStatus = document.getElementById("filter-status");
+const btnExport = document.getElementById("btn-export");
+
+// Stats Elements
+const statTotal = document.getElementById("stat-total");
+const statSent = document.getElementById("stat-sent");
+const statAttend = document.getElementById("stat-attend");
+const statAbsent = document.getElementById("stat-absent");
+const progressBar = document.getElementById("progress-sent");
+const progressText = document.getElementById("progress-text");
+
+// === Initialization ===
+function init() {
+    setupTabs();
+    setupTemplate();
+    
+    // Listen to Firebase if initialized
+    if (colRef) {
+        colRef.onSnapshot((snapshot) => {
+            contactsData = [];
+            snapshot.docs.forEach(doc => {
+                contactsData.push({ id: doc.id, ...doc.data() });
+            });
+            renderTable();
+            updateStats();
+        }, (error) => {
+            console.error("Error fetching data:", error);
+            if(error.code === 'permission-denied') {
+                alert("Akses ke database ditolak. Pastikan Firestore rules Anda sudah dalam mode 'test mode'.");
+            }
+        });
+    }
+    
+    // Event Listeners
+    formSingle.addEventListener("submit", handleAddSingle);
+    formBulk.addEventListener("submit", handleAddBulk);
+    searchInput.addEventListener("input", renderTable);
+    filterStatus.addEventListener("change", renderTable);
+    btnExport.addEventListener("click", exportCSV);
+}
+
+// === Utility Functions ===
+function normalizePhone(phone) {
+    // Hapus semua karakter selain angka
+    let cleaned = phone.replace(/\D/g, "");
+    // Jika diawali 0, ganti jadi 62
+    if (cleaned.startsWith("0")) {
+        cleaned = "62" + cleaned.substring(1);
+    }
+    // Jika diawali 8, tambah 62 di depan
+    else if (cleaned.startsWith("8")) {
+        cleaned = "62" + cleaned;
+    }
+    return cleaned;
+}
+
+function updatePreview() {
+    const template = msgTemplate.value;
+    const preview = template.replace(/{nama}/g, "Budi");
+    msgPreview.textContent = preview;
+    localStorage.setItem("wa_template", template);
+}
+
+function setupTemplate() {
+    const saved = localStorage.getItem("wa_template");
+    if (saved) {
+        msgTemplate.value = saved;
+    }
+    updatePreview();
+    msgTemplate.addEventListener("input", updatePreview);
+}
+
+function setupTabs() {
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    tabBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+            // Remove active classes
+            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+            document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+            
+            // Add active class to current
+            btn.classList.add("active");
+            document.getElementById(btn.dataset.target).classList.add("active");
+        });
+    });
+}
+
+// === CRUD Operations ===
+async function handleAddSingle(e) {
+    e.preventDefault();
+    if (!colRef) return alert("Database belum terhubung.");
+
+    const nama = inputNama.value.trim();
+    const nohp = normalizePhone(inputNoHp.value.trim());
+
+    try {
+        await colRef.add({
+            nama,
+            nohp,
+            statusKirim: "belum",
+            statusHadir: "belum",
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        
+        formSingle.reset();
+        inputNama.focus();
+    } catch (error) {
+        console.error("Error adding doc:", error);
+        alert("Gagal menambahkan kontak.");
+    }
+}
+
+async function handleAddBulk(e) {
+    e.preventDefault();
+    if (!colRef) return alert("Database belum terhubung.");
+
+    const text = inputBulk.value.trim();
+    const lines = text.split('\n');
+    const batch = db.batch();
+    let successCount = 0;
+    let skipCount = 0;
+
+    lines.forEach(line => {
+        // Pisahkan by tab atau koma
+        const parts = line.split(/\t|,/);
+        if (parts.length >= 2) {
+            const nama = parts[0].trim();
+            const nohp = normalizePhone(parts[1].trim());
+            
+            if (nama && nohp) {
+                const newDocRef = colRef.doc();
+                batch.set(newDocRef, {
+                    nama,
+                    nohp,
+                    statusKirim: "belum",
+                    statusHadir: "belum",
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                successCount++;
+            } else {
+                skipCount++;
+            }
+        } else {
+            if (line.trim() !== '') skipCount++;
+        }
+    });
+
+    if (successCount > 0) {
+        try {
+            await batch.commit();
+            bulkResult.innerHTML = `<span style="color:var(--success)">✅ Berhasil import ${successCount} kontak.</span>` + 
+                                   (skipCount > 0 ? ` <span style="color:var(--warning)">⚠️ Dilewati: ${skipCount} baris tidak valid.</span>` : '');
+            bulkResult.classList.remove("hidden");
+            formBulk.reset();
+        } catch (error) {
+            console.error("Error batch write:", error);
+            alert("Gagal melakukan import data.");
+        }
+    } else {
+        bulkResult.innerHTML = `<span style="color:var(--danger)">❌ Tidak ada data valid yang ditemukan untuk diimport. Pastikan format: Nama [tab/koma] No.HP</span>`;
+        bulkResult.classList.remove("hidden");
+    }
+}
+
+window.updateStatusHadir = async function(id, newStatus) {
+    if (!db) return;
+    try {
+        await colRef.doc(id).update({
+            statusHadir: newStatus,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    } catch (error) {
+        console.error("Error update status hadir:", error);
+        alert("Gagal update status.");
+    }
+};
+
+window.sendWA = async function(id, nohp, nama) {
+    const template = msgTemplate.value;
+    const msg = template.replace(/{nama}/g, nama);
+    const encodedMsg = encodeURIComponent(msg);
+    const waLink = `https://wa.me/${nohp}?text=${encodedMsg}`;
+    
+    // Buka tab baru WA
+    window.open(waLink, '_blank');
+
+    // Update status jadi "sudah"
+    if (db) {
+        try {
+            await colRef.doc(id).update({
+                statusKirim: "sudah",
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        } catch (error) {
+            console.error("Error update status kirim:", error);
+        }
+    }
+};
+
+window.deleteContact = async function(id, nama) {
+    if (confirm(`Yakin ingin menghapus kontak "${nama}"?`)) {
+        if (!db) return;
+        try {
+            await colRef.doc(id).delete();
+        } catch (error) {
+            console.error("Error delete doc:", error);
+            alert("Gagal menghapus kontak.");
+        }
+    }
+};
+
+// === UI Rendering ===
+function renderTable() {
+    const search = searchInput.value.toLowerCase();
+    const status = filterStatus.value;
+    
+    // Urutkan: "belum" dikirim di atas
+    let sortedData = [...contactsData].sort((a, b) => {
+        if (a.statusKirim === 'belum' && b.statusKirim !== 'belum') return -1;
+        if (a.statusKirim !== 'belum' && b.statusKirim === 'belum') return 1;
+        // Jika sama, urutkan berdasar createdAt (terbaru di atas)
+        return (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0);
+    });
+    
+    // Filter & Search
+    let filteredData = sortedData.filter(c => {
+        const matchSearch = c.nama.toLowerCase().includes(search) || c.nohp.includes(search);
+        const matchStatus = status === 'semua' || c.statusKirim === status;
+        return matchSearch && matchStatus;
+    });
+    
+    tableBody.innerHTML = "";
+    
+    if (filteredData.length === 0) {
+        emptyState.classList.remove("hidden");
+    } else {
+        emptyState.classList.add("hidden");
+        filteredData.forEach(c => {
+            const tr = document.createElement("tr");
+            
+            // Badge Status Kirim
+            let badgeKirim = `<span class="badge badge-belum">Belum</span>`;
+            if (c.statusKirim === 'sudah') {
+                badgeKirim = `<span class="badge badge-sudah">Sudah</span>`;
+            }
+            
+            // Dropdown Status Kehadiran
+            let selectClass = c.statusHadir === 'belum' ? 'select-belum' : 
+                             (c.statusHadir === 'hadir' ? 'select-hadir' : 'select-tidak');
+            
+            tr.innerHTML = `
+                <td><strong>${c.nama}</strong></td>
+                <td>${c.nohp}</td>
+                <td>${badgeKirim}</td>
+                <td>
+                    <select class="table-select ${selectClass}" onchange="updateStatusHadir('${c.id}', this.value)">
+                        <option value="belum" ${c.statusHadir === 'belum' ? 'selected' : ''}>Belum Konfirmasi</option>
+                        <option value="hadir" ${c.statusHadir === 'hadir' ? 'selected' : ''}>Hadir</option>
+                        <option value="tidak" ${c.statusHadir === 'tidak' ? 'selected' : ''}>Tidak Hadir</option>
+                    </select>
+                </td>
+                <td>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-success" onclick="sendWA('${c.id}', '${c.nohp}', '${c.nama.replace(/'/g, "\\'")}')">
+                            Kirim WA
+                        </button>
+                        <button class="btn btn-danger" onclick="deleteContact('${c.id}', '${c.nama.replace(/'/g, "\\'")}')">
+                            Hapus
+                        </button>
+                    </div>
+                </td>
+            `;
+            tableBody.appendChild(tr);
+        });
+    }
+}
+
+function updateStats() {
+    const total = contactsData.length;
+    let sent = 0, attend = 0, absent = 0;
+    
+    contactsData.forEach(c => {
+        if (c.statusKirim === 'sudah') sent++;
+        if (c.statusHadir === 'hadir') attend++;
+        if (c.statusHadir === 'tidak') absent++;
+    });
+    
+    statTotal.textContent = total;
+    statSent.textContent = sent;
+    statAttend.textContent = attend;
+    statAbsent.textContent = absent;
+    
+    const percentage = total === 0 ? 0 : Math.round((sent / total) * 100);
+    progressBar.style.width = `${percentage}%`;
+    progressText.textContent = `${percentage}% terkirim`;
+}
+
+function exportCSV() {
+    if (contactsData.length === 0) return alert("Tidak ada data untuk diexport.");
+    
+    let csvContent = "data:text/csv;charset=utf-8,";
+    // Header
+    csvContent += "Nama,No HP,Status Kirim,Status Kehadiran\n";
+    
+    // Rows
+    contactsData.forEach(c => {
+        const row = `"${c.nama}","${c.nohp}","${c.statusKirim}","${c.statusHadir}"`;
+        csvContent += row + "\n";
+    });
+    
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `Data_Kontak_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Start app
+init();
