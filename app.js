@@ -209,7 +209,18 @@ async function handleAddBulk(e) {
 
     lines.forEach(line => {
         // Pisahkan by tab atau koma
-        const parts = line.split(/\t|,/);
+        let parts = line.split(/\t|,/);
+        
+        // Fallback: Jika tidak ada tab atau koma, coba pisahkan dengan spasi (berguna untuk data dari WhatsApp/Notes)
+        if (parts.length < 2 && line.trim() !== '') {
+            const spaceParts = line.trim().split(/\s+/);
+            if (spaceParts.length >= 2) {
+                const phone = spaceParts.pop(); // Ambil elemen terakhir sebagai nomor HP
+                const name = spaceParts.join(" "); // Sisanya sebagai nama
+                parts = [name, phone];
+            }
+        }
+
         if (parts.length >= 2) {
             const nama = parts[0].trim();
             const nohp = normalizePhone(parts[1].trim());
@@ -245,7 +256,7 @@ async function handleAddBulk(e) {
             alert("Gagal melakukan import data.");
         }
     } else {
-        bulkResult.innerHTML = `<span style="color:var(--danger)">❌ Tidak ada data valid yang ditemukan untuk diimport. Pastikan format: Nama [tab/koma] No.HP</span>`;
+        bulkResult.innerHTML = `<span style="color:var(--danger)">❌ Tidak ada data valid yang ditemukan untuk diimport. Pastikan format: Nama [tab/koma/spasi] No.HP</span>`;
         bulkResult.classList.remove("hidden");
     }
 }
