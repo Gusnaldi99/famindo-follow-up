@@ -1,11 +1,14 @@
 // === Firebase Init (Compat Version) ===
 let db;
 try {
+    if (!window.firebaseConfig || !window.firebaseConfig.apiKey) {
+        throw new Error("firebaseConfig tidak ditemukan atau apiKey kosong.");
+    }
     firebase.initializeApp(window.firebaseConfig);
     db = firebase.firestore();
 } catch (error) {
     console.error("Firebase config error:", error);
-    alert("Konfigurasi Firebase belum diatur dengan benar. Silakan periksa file config.js.");
+    alert("Konfigurasi Firebase bermasalah. \nError: " + error.message + "\n\nSilakan periksa file config.js.");
 }
 
 // === State & DOM Elements ===
@@ -105,7 +108,16 @@ function init() {
             })
             .catch((error) => {
                 console.error("Login Error:", error);
-                loginError.textContent = "Email atau password salah.";
+                
+                // Menampilkan pesan error yang lebih spesifik
+                if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+                    loginError.textContent = "Email atau password salah.";
+                } else if (error.code === 'auth/operation-not-allowed') {
+                    loginError.textContent = "Metode login Email/Password belum diaktifkan di Firebase Console.";
+                } else {
+                    loginError.textContent = "Error: " + error.message;
+                }
+                
                 loginError.classList.remove("hidden");
                 btnLogin.textContent = "Login";
                 btnLogin.disabled = false;
