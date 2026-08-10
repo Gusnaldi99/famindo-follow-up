@@ -65,10 +65,6 @@
                     <span class="stat-value" id="stat-total">0</span>
                 </div>
                 <div class="stat-box primary">
-                    <span class="stat-label">Sudah Dikirim</span>
-                    <span class="stat-value" id="stat-sent">0</span>
-                </div>
-                <div class="stat-box success">
                     <span class="stat-label">Hadir</span>
                     <span class="stat-value" id="stat-attend">0</span>
                 </div>
@@ -77,29 +73,11 @@
                     <span class="stat-value" id="stat-absent">0</span>
                 </div>
             </div>
-            <div class="progress-wrapper">
-                <div class="progress-bar" id="progress-sent" style="width: 0%"></div>
-            </div>
-            <div class="progress-text" id="progress-text">0% terkirim</div>
         </header>
 
         <div class="main-grid">
             <!-- Left Column: Inputs & Template -->
             <div class="left-column">
-
-                <!-- Template Pesan -->
-                <section class="glass-panel section-panel">
-                    <h2>Template Pesan</h2>
-                    <p class="hint">Gunakan <code>{nama}</code> dan <code>{link}</code> untuk menyisipkan nama kontak dan link RSVP otomatis.</p>
-                    <div class="form-group">
-                        <textarea id="msg-template" rows="4"
-                            placeholder="Halo {nama}, mohon konfirmasi kehadiran lewat link ini: {link}"></textarea>
-                    </div>
-                    <div class="preview-box">
-                        <strong>Preview:</strong>
-                        <p id="msg-preview">Halo Budi, mohon konfirmasi kehadiran lewat link ini: rsvp.html?id=...</p>
-                    </div>
-                </section>
 
                 <!-- Input Kontak -->
                 <section class="glass-panel section-panel">
@@ -150,9 +128,10 @@
                             <input type="text" id="search-input" placeholder="Cari nama / no. HP..."
                                 class="search-input">
                             <select id="filter-status" class="filter-select">
-                                <option value="semua">Semua Status WA</option>
-                                <option value="belum">Belum Dikirim</option>
-                                <option value="sudah">Sudah Dikirim</option>
+                                <option value="semua">Semua Kehadiran</option>
+                                <option value="belum">Belum Konfirmasi</option>
+                                <option value="hadir">Hadir</option>
+                                <option value="tidak">Tidak Hadir</option>
                             </select>
                             <button id="btn-export" class="btn btn-outline">Export CSV</button>
                             <button id="btn-print" class="btn btn-primary">Print PDF</button>
@@ -165,7 +144,6 @@
                                 <tr>
                                     <th class="sortable" data-sort="nama">Nama <span class="sort-icon"></span></th>
                                     <th class="sortable" data-sort="nohp">No. HP <span class="sort-icon"></span></th>
-                                    <th class="sortable" data-sort="statusKirim">Status WA <span class="sort-icon"></span></th>
                                     <th class="sortable" data-sort="statusHadir">Kehadiran <span class="sort-icon"></span></th>
                                     <th class="sortable" data-sort="jumlahOrang">Jumlah Orang <span class="sort-icon"></span></th>
                                     <th class="no-print">Aksi</th>

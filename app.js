@@ -16,8 +16,6 @@ let contactsData = [];
 const colRef = db ? db.collection("contacts") : null;
 
 // DOM Elements
-const msgTemplate = document.getElementById("msg-template");
-const msgPreview = document.getElementById("msg-preview");
 const formSingle = document.getElementById("form-add-single");
 const formBulk = document.getElementById("form-add-bulk");
 const inputNama = document.getElementById("input-nama");
@@ -36,11 +34,8 @@ let currentSortDirection = 'desc';
 
 // Stats Elements
 const statTotal = document.getElementById("stat-total");
-const statSent = document.getElementById("stat-sent");
 const statAttend = document.getElementById("stat-attend");
 const statAbsent = document.getElementById("stat-absent");
-const progressBar = document.getElementById("progress-sent");
-const progressText = document.getElementById("progress-text");
 
 // Auth DOM Elements
 const loginContainer = document.getElementById("login-container");
@@ -56,7 +51,6 @@ let unsubscribeSnapshot = null;
 // === Initialization ===
 function init() {
     setupTabs();
-    setupTemplate();
     
     // Auth Listener
     firebase.auth().onAuthStateChanged((user) => {
@@ -170,23 +164,7 @@ function normalizePhone(phone) {
     return cleaned;
 }
 
-function updatePreview() {
-    const template = msgTemplate.value;
-    const baseUrl = window.location.href.split('?')[0].replace('index.html', '');
-    const dummyLink = baseUrl + "rsvp.html?id=contoh-id";
-    const preview = template.replace(/{nama}/g, "Budi").replace(/{link}/g, dummyLink);
-    msgPreview.textContent = preview;
-    localStorage.setItem("wa_template", template);
-}
-
-function setupTemplate() {
-    const saved = localStorage.getItem("wa_template");
-    if (saved) {
-        msgTemplate.value = saved;
-    }
-    updatePreview();
-    msgTemplate.addEventListener("input", updatePreview);
-}
+// Functions related to template removed
 
 function setupTabs() {
     const tabBtns = document.querySelectorAll(".tab-btn");
@@ -215,7 +193,6 @@ async function handleAddSingle(e) {
         await colRef.add({
             nama,
             nohp,
-            statusKirim: "belum",
             statusHadir: "belum",
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -262,7 +239,6 @@ async function handleAddBulk(e) {
                 batch.set(newDocRef, {
                     nama,
                     nohp,
-                    statusKirim: "belum",
                     statusHadir: "belum",
                     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -306,29 +282,7 @@ window.updateStatusHadir = async function(id, newStatus) {
     }
 };
 
-window.sendWA = async function(id, nohp, nama) {
-    const template = msgTemplate.value;
-    const baseUrl = window.location.href.split('?')[0].replace('index.html', '');
-    const rsvpLink = baseUrl + "rsvp.html?id=" + id;
-    const msg = template.replace(/{nama}/g, nama).replace(/{link}/g, rsvpLink);
-    const encodedMsg = encodeURIComponent(msg);
-    const waLink = `https://wa.me/${nohp}?text=${encodedMsg}`;
-    
-    // Buka tab baru WA
-    window.open(waLink, '_blank');
-
-    // Update status jadi "sudah"
-    if (db) {
-        try {
-            await colRef.doc(id).update({
-                statusKirim: "sudah",
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-        } catch (error) {
-            console.error("Error update status kirim:", error);
-        }
-    }
-};
+// sendWA removed
 
 window.deleteContact = async function(id, nama) {
     if (confirm(`Yakin ingin menghapus kontak "${nama}"?`)) {
@@ -379,7 +333,7 @@ function renderTable() {
     // Filter & Search
     let filteredData = sortedData.filter(c => {
         const matchSearch = c.nama.toLowerCase().includes(search) || c.nohp.includes(search);
-        const matchStatus = status === 'semua' || c.statusKirim === status;
+        const matchStatus = status === 'semua' || c.statusHadir === status;
         return matchSearch && matchStatus;
     });
     
@@ -392,12 +346,6 @@ function renderTable() {
         filteredData.forEach(c => {
             const tr = document.createElement("tr");
             
-            // Badge Status Kirim
-            let badgeKirim = `<span class="badge badge-belum">Belum</span>`;
-            if (c.statusKirim === 'sudah') {
-                badgeKirim = `<span class="badge badge-sudah">Sudah</span>`;
-            }
-            
             // Dropdown Status Kehadiran
             let selectClass = c.statusHadir === 'belum' ? 'select-belum' : 
                              (c.statusHadir === 'hadir' ? 'select-hadir' : 'select-tidak');
@@ -405,7 +353,6 @@ function renderTable() {
             tr.innerHTML = `
                 <td><strong>${c.nama}</strong></td>
                 <td>${c.nohp}</td>
-                <td>${badgeKirim}</td>
                 <td>
                     <select class="table-select ${selectClass}" onchange="updateStatusHadir('${c.id}', this.value)">
                         <option value="belum" ${c.statusHadir === 'belum' ? 'selected' : ''}>Belum Konfirmasi</option>
@@ -416,9 +363,6 @@ function renderTable() {
                 <td style="text-align: center;">${c.jumlahOrang ? c.jumlahOrang : '-'}</td>
                 <td class="no-print">
                     <div style="display:flex; gap:8px;">
-                        <button class="btn btn-success" onclick="sendWA('${c.id}', '${c.nohp}', '${c.nama.replace(/'/g, "\\'")}')">
-                            Kirim WA
-                        </button>
                         <button class="btn btn-danger" onclick="deleteContact('${c.id}', '${c.nama.replace(/'/g, "\\'")}')">
                             Hapus
                         </button>
@@ -432,22 +376,16 @@ function renderTable() {
 
 function updateStats() {
     const total = contactsData.length;
-    let sent = 0, attend = 0, absent = 0;
+    let attend = 0, absent = 0;
     
     contactsData.forEach(c => {
-        if (c.statusKirim === 'sudah') sent++;
         if (c.statusHadir === 'hadir') attend++;
         if (c.statusHadir === 'tidak') absent++;
     });
     
     statTotal.textContent = total;
-    statSent.textContent = sent;
     statAttend.textContent = attend;
     statAbsent.textContent = absent;
-    
-    const percentage = total === 0 ? 0 : Math.round((sent / total) * 100);
-    progressBar.style.width = `${percentage}%`;
-    progressText.textContent = `${percentage}% terkirim`;
 }
 
 function exportCSV() {
@@ -455,11 +393,11 @@ function exportCSV() {
     
     let csvContent = "data:text/csv;charset=utf-8,";
     // Header
-    csvContent += "Nama,No HP,Status Kirim,Status Kehadiran,Jumlah Orang\n";
+    csvContent += "Nama,No HP,Status Kehadiran,Jumlah Orang\n";
     
     // Rows
     contactsData.forEach(c => {
-        const row = `"${c.nama}","${c.nohp}","${c.statusKirim}","${c.statusHadir}","${c.jumlahOrang || 0}"`;
+        const row = `"${c.nama}","${c.nohp}","${c.statusHadir}","${c.jumlahOrang || 0}"`;
         csvContent += row + "\n";
     });
     

@@ -111,7 +111,6 @@ async function handleSubmit(e) {
         } else {
             // Buat kontak baru jika tidak ada ID (Guest umum)
             payload.nohp = ""; // Tidak ada nomer HP
-            payload.statusKirim = "sudah"; // Anggap sudah karena mereka isi sendiri
             payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
             await db.collection("contacts").add(payload);
         }
