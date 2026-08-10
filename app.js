@@ -29,6 +29,10 @@ const emptyState = document.getElementById("empty-state");
 const searchInput = document.getElementById("search-input");
 const filterStatus = document.getElementById("filter-status");
 const btnExport = document.getElementById("btn-export");
+const btnPrint = document.getElementById("btn-print");
+
+let currentSortColumn = 'createdAt';
+let currentSortDirection = 'desc';
 
 // Stats Elements
 const statTotal = document.getElementById("stat-total");
@@ -135,6 +139,20 @@ function init() {
     searchInput.addEventListener("input", renderTable);
     filterStatus.addEventListener("change", renderTable);
     btnExport.addEventListener("click", exportCSV);
+    if(btnPrint) btnPrint.addEventListener("click", () => window.print());
+
+    document.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+            const column = th.dataset.sort;
+            if (currentSortColumn === column) {
+                currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortColumn = column;
+                currentSortDirection = 'asc';
+            }
+            renderTable();
+        });
+    });
 }
 
 // === Utility Functions ===
@@ -154,7 +172,9 @@ function normalizePhone(phone) {
 
 function updatePreview() {
     const template = msgTemplate.value;
-    const preview = template.replace(/{nama}/g, "Budi");
+    const baseUrl = window.location.href.split('?')[0].replace('index.html', '');
+    const dummyLink = baseUrl + "rsvp.html?id=contoh-id";
+    const preview = template.replace(/{nama}/g, "Budi").replace(/{link}/g, dummyLink);
     msgPreview.textContent = preview;
     localStorage.setItem("wa_template", template);
 }
@@ -288,7 +308,9 @@ window.updateStatusHadir = async function(id, newStatus) {
 
 window.sendWA = async function(id, nohp, nama) {
     const template = msgTemplate.value;
-    const msg = template.replace(/{nama}/g, nama);
+    const baseUrl = window.location.href.split('?')[0].replace('index.html', '');
+    const rsvpLink = baseUrl + "rsvp.html?id=" + id;
+    const msg = template.replace(/{nama}/g, nama).replace(/{link}/g, rsvpLink);
     const encodedMsg = encodeURIComponent(msg);
     const waLink = `https://wa.me/${nohp}?text=${encodedMsg}`;
     
@@ -324,13 +346,34 @@ window.deleteContact = async function(id, nama) {
 function renderTable() {
     const search = searchInput.value.toLowerCase();
     const status = filterStatus.value;
+
+    // Update sort icons
+    document.querySelectorAll('th.sortable').forEach(th => {
+        th.classList.remove('sort-asc', 'sort-desc');
+        if (th.dataset.sort === currentSortColumn) {
+            th.classList.add(currentSortDirection === 'asc' ? 'sort-asc' : 'sort-desc');
+        }
+    });
     
-    // Urutkan: "belum" dikirim di atas
+    // Sort Data
     let sortedData = [...contactsData].sort((a, b) => {
-        if (a.statusKirim === 'belum' && b.statusKirim !== 'belum') return -1;
-        if (a.statusKirim !== 'belum' && b.statusKirim === 'belum') return 1;
-        // Jika sama, urutkan berdasar createdAt (terbaru di atas)
-        return (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0);
+        let valA = a[currentSortColumn];
+        let valB = b[currentSortColumn];
+
+        if (currentSortColumn === 'createdAt' || currentSortColumn === 'updatedAt') {
+            valA = valA?.toMillis() || 0;
+            valB = valB?.toMillis() || 0;
+        }
+
+        if (valA === undefined) valA = '';
+        if (valB === undefined) valB = '';
+
+        if (typeof valA === 'string') valA = valA.toLowerCase();
+        if (typeof valB === 'string') valB = valB.toLowerCase();
+
+        if (valA < valB) return currentSortDirection === 'asc' ? -1 : 1;
+        if (valA > valB) return currentSortDirection === 'asc' ? 1 : -1;
+        return 0;
     });
     
     // Filter & Search
@@ -370,7 +413,8 @@ function renderTable() {
                         <option value="tidak" ${c.statusHadir === 'tidak' ? 'selected' : ''}>Tidak Hadir</option>
                     </select>
                 </td>
-                <td>
+                <td style="text-align: center;">${c.jumlahOrang ? c.jumlahOrang : '-'}</td>
+                <td class="no-print">
                     <div style="display:flex; gap:8px;">
                         <button class="btn btn-success" onclick="sendWA('${c.id}', '${c.nohp}', '${c.nama.replace(/'/g, "\\'")}')">
                             Kirim WA
@@ -411,11 +455,11 @@ function exportCSV() {
     
     let csvContent = "data:text/csv;charset=utf-8,";
     // Header
-    csvContent += "Nama,No HP,Status Kirim,Status Kehadiran\n";
+    csvContent += "Nama,No HP,Status Kirim,Status Kehadiran,Jumlah Orang\n";
     
     // Rows
     contactsData.forEach(c => {
-        const row = `"${c.nama}","${c.nohp}","${c.statusKirim}","${c.statusHadir}"`;
+        const row = `"${c.nama}","${c.nohp}","${c.statusKirim}","${c.statusHadir}","${c.jumlahOrang || 0}"`;
         csvContent += row + "\n";
     });
     

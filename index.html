@@ -90,14 +90,14 @@
                 <!-- Template Pesan -->
                 <section class="glass-panel section-panel">
                     <h2>Template Pesan</h2>
-                    <p class="hint">Gunakan <code>{nama}</code> untuk menyisipkan nama kontak otomatis.</p>
+                    <p class="hint">Gunakan <code>{nama}</code> dan <code>{link}</code> untuk menyisipkan nama kontak dan link RSVP otomatis.</p>
                     <div class="form-group">
                         <textarea id="msg-template" rows="4"
-                            placeholder="Halo {nama}, apakah bisa hadir di acara esok hari?"></textarea>
+                            placeholder="Halo {nama}, mohon konfirmasi kehadiran lewat link ini: {link}"></textarea>
                     </div>
                     <div class="preview-box">
                         <strong>Preview:</strong>
-                        <p id="msg-preview">Halo Budi, apakah bisa hadir di acara esok hari?</p>
+                        <p id="msg-preview">Halo Budi, mohon konfirmasi kehadiran lewat link ini: rsvp.html?id=...</p>
                     </div>
                 </section>
 
@@ -155,6 +155,7 @@
                                 <option value="sudah">Sudah Dikirim</option>
                             </select>
                             <button id="btn-export" class="btn btn-outline">Export CSV</button>
+                            <button id="btn-print" class="btn btn-primary">Print PDF</button>
                         </div>
                     </div>
 
@@ -162,11 +163,12 @@
                         <table id="contacts-table">
                             <thead>
                                 <tr>
-                                    <th>Nama</th>
-                                    <th>No. HP</th>
-                                    <th>Status WA</th>
-                                    <th>Kehadiran</th>
-                                    <th>Aksi</th>
+                                    <th class="sortable" data-sort="nama">Nama <span class="sort-icon"></span></th>
+                                    <th class="sortable" data-sort="nohp">No. HP <span class="sort-icon"></span></th>
+                                    <th class="sortable" data-sort="statusKirim">Status WA <span class="sort-icon"></span></th>
+                                    <th class="sortable" data-sort="statusHadir">Kehadiran <span class="sort-icon"></span></th>
+                                    <th class="sortable" data-sort="jumlahOrang">Jumlah Orang <span class="sort-icon"></span></th>
+                                    <th class="no-print">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="table-body">

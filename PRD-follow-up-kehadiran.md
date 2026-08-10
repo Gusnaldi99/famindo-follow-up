@@ -2,7 +2,8 @@
 
 ## 1. Ringkasan
 
-Aplikasi web sederhana untuk admin tunggal yang perlu mengirim pesan konfirmasi kehadiran ke banyak orang lewat WhatsApp, lalu mencatat status kirim dan status kehadiran masing-masing orang di satu tempat.
+Aplikasi web sederhana untuk admin tunggal yang perlu mengelola dan memfollow-up kehadiran undangan acara. Admin dapat mendata undangan dan mengirim pesan WhatsApp berisikan link konfirmasi RSVP ke kontak. Tamu yang membuka link tersebut dapat mengisi form konfirmasi (nama, jumlah orang, status hadir) secara mandiri.
+Selain itu, data kehadiran otomatis ter-update di dashboard admin, yang juga dilengkapi fitur sorting dan cetak ke PDF.
 
 Aplikasi TIDAK mengirim pesan WhatsApp secara otomatis. Aplikasi membuka link `wa.me` dengan pesan yang sudah terisi (pre-filled), lalu admin yang menekan tombol kirim di WhatsApp itu sendiri. Ini konsep "Click to Chat", bukan blast otomatis.
 
@@ -15,9 +16,11 @@ Aplikasi TIDAK mengirim pesan WhatsApp secara otomatis. Aplikasi membuka link `w
 ## 3. Tujuan (goals)
 
 - Admin bisa menambah kontak satu per satu ATAU import banyak sekaligus (paste dari Excel/Sheets).
-- Admin bisa kirim pesan WhatsApp ke satu kontak dengan satu klik, dengan nama otomatis terisi di template pesan.
+- Admin bisa kirim pesan WhatsApp ke satu kontak dengan satu klik, dengan nama dan link RSVP otomatis terisi di template pesan.
+- Tamu undangan dapat mengisi jumlah orang dan status konfirmasi secara mandiri lewat link RSVP.
 - Status kirim (belum/sudah) otomatis ter-update saat tombol kirim WA diklik.
-- Admin bisa update status kehadiran (belum konfirmasi / hadir / tidak hadir) secara manual setelah orang tersebut membalas.
+- Admin bisa update status kehadiran secara manual atau melihatnya terupdate otomatis saat tamu mengisi RSVP.
+- Admin bisa melihat data yang sudah disortir (misal berdasar nama, status kehadiran) dan mencetaknya menjadi PDF.
 - Data tersimpan di cloud (Firebase Firestore) sehingga bisa diakses dari device manapun, tidak hilang saat ganti browser/laptop.
 
 ## 4. Non-goals (di luar scope, JANGAN dikerjakan)
@@ -50,6 +53,7 @@ Collection: `contacts`
 | `nohp` | string | Nomor HP format `62xxxxxxxxxx` (tanpa spasi/simbol) |
 | `statusKirim` | string | `"belum"` atau `"sudah"` |
 | `statusHadir` | string | `"belum"`, `"hadir"`, atau `"tidak"` |
+| `jumlahOrang` | number | Jumlah orang yang akan hadir (diisi via form RSVP) |
 | `createdAt` | timestamp | Waktu kontak ditambahkan |
 | `updatedAt` | timestamp | Waktu terakhir status diubah |
 
@@ -58,9 +62,9 @@ Aturan normalisasi nomor HP: jika input diawali `0`, ganti jadi `62`. Jika diawa
 ## 8. Fitur detail
 
 ### 8.1 Template pesan
-- Satu kotak teks untuk template pesan, mendukung placeholder `{nama}`.
+- Satu kotak teks untuk template pesan, mendukung placeholder `{nama}` dan `{link}`.
 - Template disimpan (tersimpan di Firestore atau minimal persist di sesi admin) supaya tidak perlu diketik ulang tiap buka aplikasi.
-- Preview otomatis menampilkan contoh hasil template dengan nama dummy.
+- Preview otomatis menampilkan contoh hasil template dengan nama dummy dan link RSVP.
 
 ### 8.2 Tambah kontak satuan
 - Form input: Nama, No. HP.
@@ -74,25 +78,28 @@ Aturan normalisasi nomor HP: jika input diawali `0`, ganti jadi `62`. Jika diawa
 - Semua kontak yang valid ditambahkan ke database sekaligus.
 
 ### 8.4 Daftar kontak (tabel utama)
-- Menampilkan semua kontak dengan kolom: Nama, No. HP, Status Kirim (badge), Status Kehadiran (dropdown), tombol Kirim WA, tombol Hapus.
+- Menampilkan semua kontak dengan kolom: Nama, No. HP, Status Kirim (badge), Status Kehadiran (dropdown), Jumlah Orang, tombol Kirim WA, tombol Hapus.
+- Tabel mendukung sorting berdasarkan header (klik header Nama, No HP, Status WA, Kehadiran, atau Jumlah Orang).
 - Urutan default: kontak dengan status "belum dikirim" tampil di atas.
 - Pencarian berdasarkan nama atau nomor HP.
 - Filter berdasarkan status kirim (semua / belum / sudah).
 
 ### 8.5 Kirim WA
-- Tombol "Kirim WA" per baris membuka tab baru ke `https://wa.me/{nohp}?text={pesan_terisi}` (pesan di-encode dengan benar, termasuk emoji jika ada).
+- Tombol "Kirim WA" per baris membuka tab baru ke `https://wa.me/{nohp}?text={pesan_terisi}` (pesan di-encode dengan benar, termasuk `{link}` RSVP yang memuat ID unik kontak `?id={id}`).
 - Setelah tombol diklik, `statusKirim` otomatis berubah jadi `"sudah"` dan tersimpan ke Firestore.
 
 ### 8.6 Update status kehadiran
-- Dropdown per baris untuk mengubah `statusHadir`: Belum Konfirmasi / Hadir / Tidak Hadir.
-- Perubahan langsung tersimpan ke Firestore begitu dropdown diubah (tidak perlu tombol simpan terpisah).
+- Tamu membuka link RSVP unik mereka dan mengisi form (nama, jumlah orang, hadir/tidak). Data ini otomatis mengupdate `statusHadir` dan `jumlahOrang` mereka di database.
+- Admin juga tetap memiliki dropdown per baris untuk mengubah `statusHadir` secara manual bila diperlukan.
+- Perubahan langsung tersimpan ke Firestore begitu form disubmit atau dropdown diubah.
 
 ### 8.7 Statistik ringkas
 - Tampilkan jumlah: total kontak, jumlah sudah dikirim, jumlah hadir, jumlah tidak hadir.
 - Progress bar visual untuk rasio "sudah dikirim" terhadap total kontak.
 
-### 8.8 Export CSV
-- Tombol export mengunduh seluruh data kontak (nama, no HP, status kirim, status kehadiran) sebagai file CSV, sebagai backup manual.
+### 8.8 Export CSV & Print PDF
+- Tombol export mengunduh seluruh data kontak (nama, no HP, status kirim, status kehadiran, jumlah orang) sebagai file CSV, sebagai backup manual.
+- Tombol Print PDF menggunakan fitur cetak bawaan browser (`window.print()`) yang dipoles dengan CSS `@media print` sehingga tercetak rapi layaknya PDF dokumen.
 
 ### 8.9 Hapus kontak
 - Tombol hapus per baris, dengan konfirmasi sebelum benar-benar menghapus dari Firestore.
@@ -107,11 +114,13 @@ Aturan normalisasi nomor HP: jika input diawali `0`, ganti jadi `62`. Jika diawa
 
 - [ ] Admin bisa menambah 1 kontak lewat form dan langsung muncul di tabel.
 - [ ] Admin bisa paste multi-baris data dan semua kontak valid masuk ke tabel sekaligus.
-- [ ] Klik "Kirim WA" membuka WhatsApp dengan nomor dan pesan yang benar (nama tersisip sesuai kontak), dan status kirim berubah jadi "sudah".
+- [ ] Klik "Kirim WA" membuka WhatsApp dengan nomor dan pesan yang benar (tersisip nama & link RSVP unik), dan status kirim berubah jadi "sudah".
+- [ ] Tamu bisa mengisi form RSVP lewat link, dan data (kehadiran & jumlah orang) otomatis masuk ke dashboard admin.
+- [ ] Admin bisa klik header tabel untuk melakukan sorting data.
 - [ ] Perubahan status kehadiran tersimpan dan tetap ada setelah refresh halaman.
 - [ ] Data kontak tetap ada walau aplikasi dibuka dari device/browser yang berbeda (karena tersimpan di Firestore, bukan localStorage).
 - [ ] Statistik dan progress bar menampilkan angka yang benar dan update real-time saat status berubah.
-- [ ] Export CSV menghasilkan file yang bisa dibuka di Excel dengan data lengkap dan benar.
+- [ ] Export CSV dan Print PDF bekerja dengan baik dan rapi.
 
 ## 11. Catatan tambahan untuk AI coding assistant
 
